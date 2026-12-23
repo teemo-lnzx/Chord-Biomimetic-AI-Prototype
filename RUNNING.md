@@ -11,8 +11,7 @@
 ```
 Chord-Biomimetic-AI-Prototype/
 ├── README.md            项目简介（中文）
-├── 当前设计.txt          设计说明中文版（通俗精简）
-├── DESIGN_EN.md         设计说明英文版
+├── help.txt             设计说明（中英文两版，中文在前）
 ├── RUNNING.md           本运行说明
 ├── LICENSE              MIT
 └── code/
