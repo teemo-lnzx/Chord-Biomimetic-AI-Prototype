@@ -52,7 +52,7 @@ python conv_probe.py        # convolution + pooling position-generalisation prob
 UI keys: `Space` pause/resume, `R` reset, `T` train/auto, `+`/`-` speed (1x / 8x / Max, or `1`/`2`/`3`),
 short-term memory checkbox, "Show experience" layered graph window.
 
-See [RUNNING.md](RUNNING.md) for the running guide and [DESIGN_EN.md](DESIGN_EN.md) for the English design notes (Chinese: [当前设计.txt](当前设计.txt)).
+See [RUNNING.md](RUNNING.md) for the running guide and [help.txt](help.txt) for the design notes (Chinese + English).
 
 ## Repository Layout
 
@@ -65,8 +65,7 @@ code/
   run_crab_en.py  tkinter UI (English)
   exp_crab.py     multi-seed comparison experiments
   conv_probe.py   view convolution constants / position-generalisation probe
-当前设计.txt       design notes, Chinese (AI architecture + game mechanics)
-DESIGN_EN.md      design notes, English
+help.txt          design notes, Chinese + English (AI architecture + game mechanics)
 RUNNING.md        running guide (environment, launch, keys, experiments, FAQ)
 ```
 
