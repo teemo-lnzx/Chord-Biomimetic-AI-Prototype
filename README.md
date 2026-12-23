@@ -12,13 +12,16 @@
 
 ```bash
 cd code
-python run_crab.py          # 打开实时界面（默认训练模式，可切换自主）
+python run_crab.py          # 打开实时界面（中文，默认训练模式，可切换自主）
+python run_crab_en.py       # 打开实时界面（英文界面）
 python exp_crab.py sgp      # 6 种子对照实验（教学 24000 拍 → 自主 16000 拍）
 python conv_probe.py        # 卷积+池化的位置泛化小实验
 ```
 
-界面按键：`空格` 暂停/继续、`R` 重来、`T` 训练/自主切换、`+`/`-` 调速度（1x / 8x / Max）、
+界面按键：`空格` 暂停/继续、`R` 重来、`T` 训练/自主切换、`+`/`-` 调速度（1x / 8x / Max，或 `1`/`2`/`3` 直选）、
 “短期记忆”复选框、“显示学习经验”分层图。
+
+详细运行说明见 [RUNNING.md](RUNNING.md)；英文设计说明见 [DESIGN_EN.md](DESIGN_EN.md)（中文：[当前设计.txt](当前设计.txt)）。
 
 ## 目录
 
@@ -27,10 +30,13 @@ code/
   framework.py   网内核：纯图记忆、线权训练、来源组、短期记忆清理
   crab.py        感知（视觉/嗅觉/触觉/状态）、注意力、建帧、选路、学习、可观测老师
   world.py       2D 世界：巢穴、食物、毒刺、饱食度、奖惩判定
-  run_crab.py    tkinter 界面
-  exp_crab.py    6 种子对照实验
+  run_crab.py    tkinter 界面（中文）
+  run_crab_en.py tkinter 界面（英文）
+  exp_crab.py    多种子对照实验
   conv_probe.py  视野卷积通道常量 / 位置泛化小实验
-当前设计.txt      设计说明（AI 架构 + 游戏机制）
+当前设计.txt      设计说明中文版（AI 架构 + 游戏机制）
+DESIGN_EN.md      设计说明英文版
+RUNNING.md        运行说明（环境、启动、按键、实验、FAQ）
 ```
 
 ## 三个设计重点
