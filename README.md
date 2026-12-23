@@ -1,100 +1,99 @@
 # Chord: Biomimetic AI Prototype
 
-一个“纯图记忆”驱动的仿生 AI 原型：螃蟹在 2D 世界里学会**饿了找食物吃、饱了把食物夹回巢**，并能避毒。
-没有神经网络、没有反向传播、不写死规则——所有经验都长在一张带权有向图上。
+A biomimetic AI prototype driven by a pure **experience graph**: a crab in a 2D world learns to **find and eat food when hungry, and carry food back to its nest when full**, while avoiding poison.
 
-> 这是“和弦”仿生 AI 系列的第 4 个原型（草履虫 → 三叶虫 → 磷虾 → 螃蟹），
-> 基于已验证的纯图内核，把任务升级为**多步 + 延迟奖励**。
+It is the 4th prototype in the "Chord" biomimetic AI series (Paramecium → Trilobite → Krill → Crab), built on a validated pure-graph kernel that upgrades the task to **multi-step navigation with delayed reward**.
 
-## 快速开始
+---
 
-环境：Python 3.10+（仅用标准库，无第三方依赖；界面需要 tkinter，Windows 官方 Python 自带）。
+## Highlights
+
+### 1. Reward & Punishment
+
+- Learning is driven purely by outcomes: **+1 for eating / placing food in the nest, −1 for touching poison**.
+- No supervisory labels. The **actual outcome − the expected value of the traversed edge = error**, and edge weights are updated multiplicatively from that error. Only numbers change — no extra rules are added.
+- A teacher demonstration phase (using only the crab's own perception: colour centroid, smell direction, touch) starts the process; after that, the autonomous phase learns only from real reward and punishment. A small amount of random exploration prevents getting stuck.
+
+### 2. Short-Term Memory
+
+- The graph cleans itself as it grows. Every 2000 ticks, a frame node is deleted if ALL five conditions hold: it has not appeared for more than 10000 ticks, it was noticed / walked fewer than 3 times, it is linked to neither reward nor pain, all its edge weights are still near 1 (it was never taught anything), and it is not a "single-plank bridge".
+- When a node is deleted, its edges, indexes, log entries and group registrations are cleaned up together.
+- Result: the graph stays small and alive. In a 6-seed comparison, nodes drop **1439 → 733** and edges **27714 → 17981**, with behaviour essentially preserved.
+
+### 3. The Network
+
+- **Only nodes and edges.** Nodes: perception (vision / smell / touch / body state), actions, reward, pain, frames ("the experience of this instant"), and source groups (a bundle of perceptions from the same source).
+- Every directed edge carries a **weight** `w ∈ [0.05, 8]` (default 1), from which an expected outcome is derived: `expected = (w − 1) / (w + 1)` — `w = 1` means no information, `w > 1` leans toward reward, `w < 1` leans toward pain.
+- **Perception is fixed and does not learn** (about 50 innate nodes): a 16×9 3D view goes through fixed convolution + pooling into 32 visual nodes; smell is 2 channels (nest / poison) × 5 direction bins; touch 3; body state 3.
+- **Frames** record each instant: the most salient perception nodes (up to 6) are bound into one frame node, in three layers (situation → mid/K1 goal keys → high/K2). Similar scenes reuse an old frame, and adjacent frames are linked so the temporal order ("walk there → clamp → carry back") stays in the graph.
+- **Source groups** (on by default): multiple perception nodes from the same source are first packed into a group node, then the group links to the frame — fewer links and a more compact structure.
+
+### 4. LLM-like Sequence Routing
+
+- Think of a language model predicting the next word: the currently lit nodes are the **context**, and the walk continues step by step through the graph until an action node is reached.
+- **Emotion first**: a lit reward node boosts its neighbours (×1.25); a lit pain node blocks its neighbours for this round.
+- **Step-by-step roll-out**: each step's score = previous score × decay × edge weight, keeping the best 6 routes at a time (beam search); at an action node the edge's expected outcome fine-tunes the whole score (`×(1 + 0.3 · expected)`).
+- **Learning**: during the training phase a "teacher" demonstrates on the same frame (teacher's action boosted, others penalised); during the autonomous phase only real eating / placing (+), poison (−) adjust the "frame → action" edge.
+
+---
+
+## Quick Start
+
+Requirements: Python 3.10+ (standard library only, no third-party dependencies; the UI needs tkinter, which ships with the official Windows Python).
 
 ```bash
 cd code
-python run_crab.py          # 打开实时界面（中文，默认训练模式，可切换自主）
-python run_crab_en.py       # 打开实时界面（英文界面）
-python exp_crab.py sgp      # 6 种子对照实验（教学 24000 拍 → 自主 16000 拍）
-python conv_probe.py        # 卷积+池化的位置泛化小实验
+python run_crab.py          # live UI (Chinese; starts in train mode, switchable to autonomous)
+python run_crab_en.py       # live UI (English)
+python exp_crab.py sgp      # 6-seed comparison (24000 teaching ticks → 16000 autonomous ticks)
+python conv_probe.py        # convolution + pooling position-generalisation probe
 ```
 
-界面按键：`空格` 暂停/继续、`R` 重来、`T` 训练/自主切换、`+`/`-` 调速度（1x / 8x / Max，或 `1`/`2`/`3` 直选）、
-“短期记忆”复选框、“显示学习经验”分层图。
+UI keys: `Space` pause/resume, `R` reset, `T` train/auto, `+`/`-` speed (1x / 8x / Max, or `1`/`2`/`3`),
+short-term memory checkbox, "Show experience" layered graph window.
 
-详细运行说明见 [RUNNING.md](RUNNING.md)；英文设计说明见 [DESIGN_EN.md](DESIGN_EN.md)（中文：[当前设计.txt](当前设计.txt)）。
+See [RUNNING.md](RUNNING.md) for the running guide and [DESIGN_EN.md](DESIGN_EN.md) for the English design notes (Chinese: [当前设计.txt](当前设计.txt)).
 
-## 目录
+## Repository Layout
 
 ```
 code/
-  framework.py   网内核：纯图记忆、线权训练、来源组、短期记忆清理
-  crab.py        感知（视觉/嗅觉/触觉/状态）、注意力、建帧、选路、学习、可观测老师
-  world.py       2D 世界：巢穴、食物、毒刺、饱食度、奖惩判定
-  run_crab.py    tkinter 界面（中文）
-  run_crab_en.py tkinter 界面（英文）
-  exp_crab.py    多种子对照实验
-  conv_probe.py  视野卷积通道常量 / 位置泛化小实验
-当前设计.txt      设计说明中文版（AI 架构 + 游戏机制）
-DESIGN_EN.md      设计说明英文版
-RUNNING.md        运行说明（环境、启动、按键、实验、FAQ）
+  framework.py    graph kernel: pure-graph memory, edge-weight training, source groups, short-term memory cleanup
+  crab.py         perception (vision/smell/touch/state), attention, frame building, routing, learning, observable teacher
+  world.py        2D world: nest, food, poison spikes, satiety, reward/punishment checks
+  run_crab.py     tkinter UI (Chinese)
+  run_crab_en.py  tkinter UI (English)
+  exp_crab.py     multi-seed comparison experiments
+  conv_probe.py   view convolution constants / position-generalisation probe
+当前设计.txt       design notes, Chinese (AI architecture + game mechanics)
+DESIGN_EN.md      design notes, English
+RUNNING.md        running guide (environment, launch, keys, experiments, FAQ)
 ```
 
-## 三个设计重点
+## Game Mechanics
 
-### 1. 网的搭建：经历怎么变成一张图
+- Arena 900×640 with toroidal borders; six actions: L / R / F / B / G (open/close claws) / W (wait).
+- Satiety 0~1, empties in about 2 minutes; below 0.35 counts as hungry.
+- **Hungry**: touching green food eats it directly, +1, satiety +0.22.
+- **Full**: cannot eat directly — close the claws with G, approach to grasp, carry it back to the nest (auto-release) for +1 (delayed reward).
+- Poison spikes (red / cyan / blue): −1, with 5 bins of directional poison smell.
+- Respawn: food refills by 1 when fewer than 5, poison spikes by 1 when fewer than 3.
 
-- **只有节点和边**：节点有感知、动作、奖、痛、帧（“这一瞬间的经历”）、组（感知打包）。
-- 每条有向边带**线权** `w ∈ [0.05, 8]`（默认 1），由线权导出预期 `expected = (w−1)/(w+1)`：
-  `w=1` 无信息、`w>1` 偏奖、`w<1` 偏痛。训练只改数字：`实际结果 − 预期` 乘性更新。
-- **感知固定不学习**（约 50 个先天节点）：3D 透视视野 16×9 RGB 经固定卷积+池化得 32 个视觉节点；
-  嗅觉 2 通道（巢味/毒味）× 5 档方向；触觉 3；身体状态 3（钳合/夹物/饥饿）。
-- **建帧**：每拍挑最显眼的感知点（最多 6 个）拼成帧节点，三层（情 → 中/K1 目标键 → 高/K2）。
-  相似场景复用旧帧，相邻两拍的帧连边把时间顺序留在图里。
-- **来源组节点**（默认开）：同一来源的多个感知点先打包成组再连帧，减少帧的连线与结构规模。
+## Experiment Configurations (`exp_crab.py`)
 
-### 2. 短期记忆：记住活跃的，忘掉没用的
-
-- 每个节点记录**最近出现时间**和**被注意/被走过次数**。
-- 每 2000 拍清理一次，帧节点同时满足 5 条才删：超过 10000 拍没出现、被注意不到 3 次、
-  不连奖也不连痛、所有连线权重仍在 1 附近（从没被结果训练过）、不是“独木桥”。
-- 删点时连线、索引、日志、组登记一并清干净。
-- 对照（6 种子）：节点 1439 → 733、边 27714 → 17981，行为基本持平（吃 62→60、进巢 67→64）。
-
-### 3. 类 LLM 的寻路：在网里“逐位续写”下一步
-
-- 把当前亮着的节点当“上文”，在网里一步步往后接，接到动作节点为止。
-- **情绪先算**：奖节点给邻居加分（×1.25）；痛节点把邻居拉黑（本轮不选）。
-- **逐位推演**：`seq_walk` 每步得分 = 上步得分 × 衰减 × 边权，保留 beam 条最好路线；
-  走到动作时再用该边线权的“预期结局”微调整条分（`×(1 + 0.3·预期)`）。
-- **怎么学**：训练期由“可观测老师”示范（只用螃蟹自己的感知：颜色重心、气味方向、触觉），
-  同一帧上老师动作加分、其余扣分；自主期只在吃到/搬进巢（+）或中毒（−）时调整“帧→动作”边。
-  另有小概率随机探索。
-
-## 游戏机制
-
-- 场地 900×640，环形边界；动作 6 个：L / R / F / B / G（开/合钳）/ W。
-- 饱食度 0~1，约 2 分钟从满到空；低于 0.35 为“饥饿”。
-- **饿**：碰到绿色食物直接吃，+1，饱食度 +0.22。
-- **饱**：不能直接吃，须先用 G 合钳再靠近夹住，搬回巢自动放下才 +1（延迟奖励）。
-- 毒刺（红/青/蓝）：碰到 −1，有 5 档方向毒味。
-- 食物少于 5 个补 1 个，毒刺少于 3 个补 1 个。
-
-## 实验配置（exp_crab.py）
-
-| 配置 | 含义 |
+| Config | Meaning |
 |---|---|
-| `obs3o5` | 基线（关来源组、关短期记忆） |
-| `sg` | 只开来源组（SRC_GROUP） |
-| `obs3o5p` | 只开短期记忆 |
-| `sgp` | 来源组 + 短期记忆（规模最小：节点 733 / 边 17981） |
+| `obs3o5` | Baseline (source groups off, short-term memory off) |
+| `sg` | Source groups only (SRC_GROUP) |
+| `obs3o5p` | Short-term memory only |
+| `sgp` | Source groups + short-term memory (smallest: 733 nodes / 17981 edges) |
 
-种子：7, 11, 23, 31, 41, 43；教学 24000 拍 → 自主 16000 拍。
+Seeds: 7, 11, 23, 31, 41, 43; 24000 teaching ticks → 16000 autonomous ticks.
 
-## 硬约束
+## Design Constraints
 
-- 不写死语义、不写死转向规则；所有经验只体现在图的连线和线权里。
-- 老师只用螃蟹自己的感知决策，不读世界坐标。
-- 无权重矩阵、无反向传播、无梯度。
+- No hard-coded semantics, no hard-coded turning rules; all experience lives only in the graph's edges and their weights.
+- The teacher decides using only the crab's own perception; it never reads world coordinates.
 
 ## License
 
